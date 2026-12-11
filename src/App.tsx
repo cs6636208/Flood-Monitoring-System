@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Icon } from "./components/Icon";
 import { SiteHeader } from "./components/SiteHeader";
 import { ActionDialog } from "./features/public/ActionDialog";
 import { PublicDashboard } from "./features/public/PublicDashboard";
@@ -7,6 +8,7 @@ import { useDemoCases } from "./hooks/useDemoCases";
 import type { ModalState } from "./types";
 
 interface ToastMessage {
+  id: number;
   title: string;
   detail: string;
 }
@@ -19,28 +21,49 @@ export function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const timeout = window.setTimeout(() => setToast(null), 4200);
+    const timeout = window.setTimeout(() => setToast(null), 4800);
     return () => window.clearTimeout(timeout);
   }, [toast]);
 
-  function notify(title: string, detail = "") {
-    setToast({ title, detail });
-  }
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [view]);
+
+  const notify = useCallback((title: string, detail = "") => {
+    setToast({ id: Date.now(), title, detail });
+  }, []);
 
   async function addCase(input: Parameters<typeof createCase>[0]) {
     return (await createCase(input)).id;
   }
 
-  function openModal(next: ModalState) {
-    setModal(next);
-  }
-
   return (
     <>
-      {view === "public" && <><SiteHeader backendStatus={backendStatus} onOpenTeam={() => setView("team")} onOpenHelp={() => openModal({ type: "help" })} /><PublicDashboard cases={cases} onOpenModal={openModal} onNotice={notify} /></>}
-      {view === "team" && <TeamDashboard cases={cases} metrics={metrics} onStatusChange={updateCaseStatus} onOpenPublic={() => setView("public")} onNotice={notify} />}
+      {view === "public" ? (
+        <>
+          <SiteHeader backendStatus={backendStatus} onOpenTeam={() => setView("team")} onOpenHelp={() => setModal({ type: "help" })} />
+          <PublicDashboard cases={cases} onOpenModal={setModal} onNotice={notify} />
+        </>
+      ) : (
+        <TeamDashboard cases={cases} metrics={metrics} backendStatus={backendStatus} onStatusChange={updateCaseStatus} onOpenPublic={() => setView("public")} onNotice={notify} />
+      )}
+
       <ActionDialog modal={modal} onClose={() => setModal(null)} onCreate={addCase} onNotice={notify} />
-      <div className="toast-region" role="status" aria-live="polite">{toast && <div className="toast">{toast.title}{toast.detail && <small>{toast.detail}</small>}</div>}</div>
+
+      <div className="toast-region" role="status" aria-live="polite">
+        {toast && (
+          <div className="toast" key={toast.id}>
+            <Icon name="info" />
+            <div>
+              <b>{toast.title}</b>
+              {toast.detail && <small>{toast.detail}</small>}
+            </div>
+            <button className="icon-btn" type="button" aria-label="ปิดการแจ้งเตือน" onClick={() => setToast(null)}>
+              <Icon name="close" />
+            </button>
+          </div>
+        )}
+      </div>
     </>
   );
 }
